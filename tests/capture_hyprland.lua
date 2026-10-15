@@ -26,7 +26,9 @@ hl = {
     config = function(settings) merge(result.config, settings) end,
     monitor = function(settings) table.insert(result.monitors, settings) end,
     env = function(key, value) result.env[key] = value end,
-    on = function(_, callback) callback() end,
+    on = function(event, callback)
+        if event == "hyprland.start" then callback() end
+    end,
     exec_cmd = function(command) table.insert(result.startup, command) end,
 }
 dofile(arg[1])

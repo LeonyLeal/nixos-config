@@ -8,5 +8,9 @@
   '';
 in {
   xdg.configFile."hypr/hyprland.lua".text =
-    builtins.readFile ./hyprland.lua + "\n" + lib.concatMapStringsSep "\n" render bindings;
+    builtins.readFile ./hyprland.lua
+    + "\n"
+    + builtins.readFile ./monitor-routing.lua
+    + "\n"
+    + lib.concatMapStringsSep "\n" render bindings;
 }

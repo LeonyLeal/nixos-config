@@ -70,9 +70,14 @@ in {
     touch "$out"
   '';
 
-  dms-preset = pkgs.runCommand "dms-preset-tests" {nativeBuildInputs = [pkgs.python3 pkgs.coreutils];} ''
+  dms-preset = pkgs.runCommand "dms-preset-tests" {nativeBuildInputs = [pkgs.python3 pkgs.coreutils pkgs.lua];} ''
     cd ${source}
     python3 -B -m unittest discover -s tests -v
+    touch "$out"
+  '';
+
+  dms-launch = pkgs.runCommand "dms-monitor-launch" {nativeBuildInputs = [pkgs.nodejs];} ''
+    node ${./check_dms_launch.js} ${systemConfig.config.programs.dms-shell.package}/share/quickshell/dms/Services/SessionService.qml
     touch "$out"
   '';
 

@@ -9,6 +9,9 @@
   jsonFormat = pkgs.formats.json {};
   bindings = import ../hyprland/keybindings.nix {inherit lib;};
   preset = jsonFormat.generate "desktop-preset.json" cfg.preset;
+  monitorPreferences = jsonFormat.generate "desktop-monitors.json" {
+    dockIsolateDisplays = true;
+  };
   logoutCommand = pkgs.writeShellScriptBin "desktop-logout" ''
     ${lib.optionalString (cfg.logoutCommand != "") ''
       exec ${cfg.logoutCommand}
@@ -23,6 +26,9 @@
         ${lib.escapeShellArg "${config.xdg.configHome}/DankMaterialShell/settings.json"} \
         ${lib.escapeShellArg "${config.xdg.stateHome}/DankMaterialShell/session.json"}
     ''}
+    ${pkgs.python3}/bin/python3 ${./apply-theme.py} --settings \
+      ${monitorPreferences} \
+      ${lib.escapeShellArg "${config.xdg.configHome}/DankMaterialShell/settings.json"}
     ${cfg.beforeStart}
     exec ${lib.getExe cfg.package} run "$@"
   '';

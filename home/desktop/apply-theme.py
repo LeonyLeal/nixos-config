@@ -76,7 +76,16 @@ def apply_plugins(preset_path, plugins_path, settings_path):
     write_preferences(settings_path, settings, ".pre-plugins")
 
 
+def apply_settings(preset_path, settings_path):
+    preset = read_preferences(preset_path)
+    settings = read_preferences(settings_path)
+    write_preferences(settings_path, settings | preset, ".pre-desktop")
+
+
 def main():
+    if sys.argv[1:2] == ["--settings"]:
+        apply_settings(*map(Path, sys.argv[2:]))
+        return
     if sys.argv[1:2] == ["--plugins"]:
         apply_plugins(*map(Path, sys.argv[2:]))
         return
