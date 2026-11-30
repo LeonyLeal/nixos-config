@@ -57,8 +57,27 @@ in {
     DOTNET_NOLOGO = "1";
   };
 
-  virtualisation.docker.enable =
-    true;
+  virtualisation.docker = {
+    enable = true;
+    # O limite deve abranger os contêineres, não apenas o processo dockerd.
+    daemon.settings."cgroup-parent" = "docker-workloads.slice";
+  };
+
+  # Orçamento agregado para todos os contêineres que usam o parent padrão.
+  # Ao atingir MemoryMax, o OOM fica contido nesta slice; tarefas pesadas
+  # devem ser dimensionadas para caber nela, especialmente migrações GitLab.
+  systemd.slices.docker-workloads = {
+    description = "Docker workloads with desktop resource headroom";
+    sliceConfig = {
+      CPUAccounting = true;
+      CPUQuota = "400%";
+      CPUWeight = 50;
+      MemoryAccounting = true;
+      MemoryHigh = "6G";
+      MemoryMax = "8G";
+      MemorySwapMax = "2G";
+    };
+  };
 
   # Required for Snapcraft CLI, which is distributed as a classic snap.
   services.snap.enable =
@@ -130,6 +149,9 @@ in {
     maven
 
     gradle
+
+    # Engenharia reversa: REA, Ghidra e JADX com Java isolado no launcher.
+    (import ../tools/rea {inherit pkgs;})
 
     swi-prolog
 

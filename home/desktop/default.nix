@@ -15,7 +15,7 @@ _: let
 
   archiveManager = "org.gnome.FileRoller.desktop";
 in {
-  imports = [./appearance.nix ./applications.nix ./dms.nix ./plugins.nix];
+  imports = [./appearance.nix ./applications.nix ./dms.nix ./plugins.nix ./easyeffects.nix];
 
   #
   # Automount de:

@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "home/themes/copland/wallpaper-fu
 
 
 class WallpaperFullscreenTests(unittest.TestCase):
-    def run_check(self, clients):
+    def run_check(self, clients, allow_playback=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             clients_file = root / "clients.json"
@@ -33,8 +33,9 @@ class WallpaperFullscreenTests(unittest.TestCase):
             import os
             env = os.environ.copy()
             env.update(CLIENTS_FILE=str(clients_file), SYSTEMCTL_LOG=str(calls))
+            args = ["--allow-playback", str(hyprctl)] if allow_playback else [str(hyprctl), str(systemctl)]
             result = subprocess.run(
-                [sys.executable, str(SCRIPT), str(hyprctl), str(systemctl)],
+                [sys.executable, str(SCRIPT), *args],
                 env=env, text=True, capture_output=True,
             )
             return result, calls.read_text().splitlines() if calls.exists() else []
@@ -54,6 +55,16 @@ class WallpaperFullscreenTests(unittest.TestCase):
         ])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, ["--user start copland-wallpaper.service"])
+
+    def test_service_condition_refuses_to_start_during_fullscreen(self):
+        result, calls = self.run_check([{"fullscreen": 2}], allow_playback=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(calls, [])
+
+    def test_service_condition_allows_normal_start(self):
+        result, calls = self.run_check([{"fullscreen": 0}], allow_playback=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [])
 
     def test_invalid_hyprland_state_does_not_change_the_service(self):
         result, calls = self.run_check({"unexpected": True})

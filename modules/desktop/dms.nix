@@ -1,8 +1,11 @@
 {
   pkgs,
+  lib,
   dms,
   ...
 }: {
+  imports = lib.optional (import ../../theme.nix == "samurai-champloo") ./samurai-greeter.nix;
+
   programs.dms-shell = {
     enable = true;
     # DMS 1.6.2 launches directly, without recording the initiating surface.
@@ -13,6 +16,8 @@
         + ''
           chmod -R u+w "$out/share/quickshell/dms"
           patch --batch --fuzz=0 -p1 -d "$out/share/quickshell/dms" < ${./dms-launch-monitor.patch}
+          substituteInPlace "$out/share/quickshell/dms/translations/poexports/pt.json" \
+            --replace-fail '"up": "cima"' '"up": "Ligado há"'
         '';
     });
     # O Home Manager gerencia dms.service com o launcher desktop-shell.

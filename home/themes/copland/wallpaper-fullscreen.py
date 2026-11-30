@@ -16,18 +16,25 @@ def has_fullscreen_client(clients):
     )
 
 
-def main():
-    hyprctl, systemctl = sys.argv[1:3]
+def compositor_has_fullscreen_client(hyprctl):
     result = subprocess.run(
         [hyprctl, "-j", "clients"], capture_output=True, text=True, check=True,
     )
-    clients = json.loads(result.stdout)
-    action = "stop" if has_fullscreen_client(clients) else "start"
+    return has_fullscreen_client(json.loads(result.stdout))
+
+
+def main():
+    if sys.argv[1] == "--allow-playback":
+        return int(compositor_has_fullscreen_client(sys.argv[2]))
+
+    hyprctl, systemctl = sys.argv[1:3]
+    service = sys.argv[3] if len(sys.argv) > 3 else "copland-wallpaper.service"
+    action = "stop" if compositor_has_fullscreen_client(hyprctl) else "start"
     subprocess.run(
-        [systemctl, "--user", action, "copland-wallpaper.service"],
+        [systemctl, "--user", action, service],
         check=True,
     )
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

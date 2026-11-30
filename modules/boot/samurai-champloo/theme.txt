@@ -1,0 +1,25 @@
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#ecddc4"
+message-font: "JetBrainsMono Nerd Font Regular 18"
+message-color: "#514136"
+
++ boot_menu {
+  left = 4%+3
+  top = 49%+3
+  width = 23%+50
+  height = 37%
+  item_font = "JetBrainsMono Nerd Font Regular 18"
+  item_color = "#261e1b"
+  item_height = 75
+  item_icon_space = 25
+  item_spacing = 4
+  item_padding = 0
+  selected_item_font = "JetBrainsMono Nerd Font Bold 18"
+  selected_item_color = "#fff3de"
+  selected_item_pixmap_style = "select_*.png"
+  icon_height = 20
+  icon_width = 15
+  scrollbar = false
+}

@@ -4,6 +4,8 @@
 }: let
   inherit (pkgs) lib;
   user = systemConfig.config.home-manager.users.z30n;
+  samurai = import ../theme.nix == "samurai-champloo";
+  coplandGrub = import ../modules/boot/copland/grub-theme.nix {inherit pkgs;};
   grub = systemConfig.config.boot.loader.grub;
   source = lib.fileset.toSource {
     root = ../.;
@@ -12,13 +14,15 @@
       ../configuration.nix
       ../hardware-configuration.nix
       ../home.nix
+      ../theme.nix
+      ../theme-assets/samurai-champloo/palettes.nix
       ../home
       ../modules
       ./.
     ];
   };
   withoutTheme = systemConfig.extendModules {
-    modules = [{home-manager.users.z30n.disabledModules = [../home/themes/lain ../home/themes/copland];}];
+    modules = [{home-manager.users.z30n.disabledModules = [../home/themes/lain ../home/themes/copland ../home/themes/samurai-champloo];}];
   };
   unthemed = withoutTheme.config.home-manager.users.z30n;
   luaConfig = pkgs.writeText "hyprland.lua" user.xdg.configFile."hypr/hyprland.lua".text;
@@ -35,13 +39,20 @@ in {
   assert grub.theme != null;
   assert grub.splashImage != null;
     pkgs.runCommand "copland-grub-theme-check" {nativeBuildInputs = [pkgs.gnugrep];} ''
-      test -s "${grub.theme}/theme.txt" || { echo "GRUB theme.txt is missing"; exit 1; }
-      grep -q 'Copland OS' "${grub.theme}/theme.txt" || { echo "GRUB theme has no Copland label"; exit 1; }
-      ! grep -q 'copland-logo.png' "${grub.theme}/theme.txt" || { echo "GRUB theme must not overlay a separately positioned logo"; exit 1; }
-      test -s "${grub.theme}/background.png" || { echo "GRUB theme background is missing"; exit 1; }
+      test -s "${coplandGrub}/theme.txt" || { echo "GRUB theme.txt is missing"; exit 1; }
+      grep -q 'Copland OS' "${coplandGrub}/theme.txt" || { echo "GRUB theme has no Copland label"; exit 1; }
+      ! grep -q 'copland-logo.png' "${coplandGrub}/theme.txt" || { echo "GRUB theme must not overlay a separately positioned logo"; exit 1; }
+      test -s "${coplandGrub}/background.png" || { echo "GRUB theme background is missing"; exit 1; }
       test -s "${grub.splashImage}" || { echo "GRUB splash image is missing"; exit 1; }
       touch "$out"
     '';
+
+  chosen-boot-theme = pkgs.runCommand "selected-boot-theme-check" {} ''
+    test -s "${grub.theme}/theme.txt"
+    test -s "${grub.splashImage}"
+    test -s "${lib.concatStringsSep "/" [(toString (builtins.head systemConfig.config.boot.plymouth.themePackages)) "share" "plymouth" "themes" systemConfig.config.boot.plymouth.theme "${systemConfig.config.boot.plymouth.theme}.plymouth"]}"
+    touch "$out"
+  '';
 
   plymouth-script = pkgs.runCommand "copland-plymouth-parser" {nativeBuildInputs = [pkgs.python3];} ''
     python3 - <<'PY'
@@ -49,7 +60,8 @@ in {
     lib = ctypes.CDLL("${systemConfig.config.boot.plymouth.package}/lib/plymouth/script.so")
     lib.script_parse_file.argtypes = [ctypes.c_char_p]
     lib.script_parse_file.restype = ctypes.c_void_p
-    assert lib.script_parse_file(b"${../modules/boot/copland/copland.script}"), "Invalid Plymouth script"
+    for script in (b"${../modules/boot/copland/copland.script}", b"${../modules/boot/samurai-champloo/samurai-champloo.script}"):
+        assert lib.script_parse_file(script), f"Invalid Plymouth script: {script}"
     PY
     touch "$out"
   '';
@@ -57,7 +69,22 @@ in {
   assert !(unthemed.programs.kitty.settings ? custom_shaders);
   assert !(unthemed.programs.starship.settings ? palette);
   assert !(unthemed.systemd.user.services ? copland-wallpaper);
+  assert !(unthemed.systemd.user.services ? samurai-champloo-wallpaper);
     unthemed.home.activationPackage;
+
+  samurai-session = assert !samurai || user.systemd.user.services ? samurai-champloo-wallpaper;
+  assert !samurai || user.desktop.dms.preset.settings.screenPreferences.wallpaper == [];
+  assert !samurai || user.desktop.dms.preset.settings.lockScreenShowProfileImage;
+    if samurai
+    then
+      pkgs.runCommand "samurai-session-art" {} ''
+        test -s ${user.desktop.dms.preset.settings.lockScreenWallpaperPath}
+        test -s ${systemConfig.config.system.build.samuraiGreeterShell}/shell.qml
+        test -x ${lib.getExe' systemConfig.config.programs.dms-greeter.package "dms-greeter"}
+        grep -Fq SAMURAI_GREETER_WALLPAPER ${lib.getExe' systemConfig.config.programs.dms-greeter.package "dms-greeter"}
+        touch "$out"
+      ''
+    else pkgs.runCommand "samurai-theme-inactive" {} "touch $out";
 
   formatting = pkgs.runCommand "nix-formatting" {nativeBuildInputs = [pkgs.alejandra];} ''
     alejandra --check ${source}

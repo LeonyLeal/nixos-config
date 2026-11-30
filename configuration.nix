@@ -9,6 +9,7 @@
     ./modules/development.nix
     ./modules/gaming.nix
     ./modules/networking.nix
+    ./modules/ethernet-transfer
     ./modules/security.nix
     ./modules/maintenance.nix
     ./modules/hardware/memory.nix

@@ -25,7 +25,8 @@ O sistema entra por `configuration.nix`; a configuração do usuário, por `home
 | Pacote e comportamento do Kitty | `home/terminal/kitty.nix` |
 | Layout, efeitos e regras de janelas do Hyprland | `home/hyprland/hyprland.lua` |
 | Atalhos compartilhados pelo Hyprland e pela ajuda do DMS | `home/hyprland/keybindings.nix` |
-| Cores compartilhadas e tema Lain | `home/themes/lain/` |
+| Tema ativo CoplandOS e cores compartilhadas | `home/themes/copland/` |
+| Tema Lain anterior, disponível para restauração | `home/themes/lain/` |
 
 Os diretórios com `default.nix` são importados por seus pontos de entrada.
 Serviços e drivers ficam no NixOS; aplicativos pessoais e preferências ficam
@@ -34,7 +35,7 @@ no Home Manager. As ferramentas globais de desenvolvimento permanecem em
 
 ## Tema e Hyprland
 
-Edite as cores em `home/themes/lain/palette.nix`. DMS, GTK, Kitty, Starship,
+Edite as cores em `home/themes/copland/palette.nix`. DMS, GTK, Kitty, Starship,
 Zsh e Hyprland consomem essa paleta. O JSON do DMS é gerado, sem uma segunda
 cópia de cores para editar.
 
@@ -51,10 +52,12 @@ O serviço de usuário `dms.service`, gerenciado pelo Home Manager, inicia
 `desktop-shell` junto da sessão gráfica do UWSM. O launcher prepara
 as preferências antes de executar o pacote DMS definido no sistema. O preset
 fica no tema; a lógica de aplicação fica em `home/desktop/apply-theme.py`.
-Remover `./home/themes/lain` dos imports de `home.nix` mantém os módulos base
-funcionais, sem referências à paleta ou ao shader Lain.
+Remover `./home/themes/copland` dos imports de `home.nix` mantém os módulos base
+funcionais, sem referências à paleta. Para voltar ao visual anterior, substitua
+esse import por `./home/themes/lain`.
 
-Consulte [o guia do tema](home/themes/lain/README.md) para aplicação e backups.
+Consulte [o guia do tema ativo](home/themes/copland/README.md) para aplicação
+e restauração, e [o guia Lain](home/themes/lain/README.md) para os backups.
 
 ## Plugins do DMS
 

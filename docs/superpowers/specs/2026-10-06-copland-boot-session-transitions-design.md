@@ -3,11 +3,12 @@
 ## Contexto
 
 O desktop Copland usa Plymouth para o splash de boot/desligamento e Quickshell
-para as transições de login/logout. O GRUB ainda usa o tema e a imagem padrão
-do NixOS. Depois de selecionar a primeira entrada do GRUB, o menu some e uma
-tela sem conteúdo útil — seguida pela imagem com a marca NixOS — permanece
-visível antes da animação Plymouth. No login, o usuário relata cerca de quatro
-segundos de tela preta com mensagens antes da animação.
+para as transições de login/logout. Na primeira tentativa, o emblema adicional
+do GRUB apareceu deslocado em relação ao fundo. O usuário também observou uma
+pausa preta/marca NixOS entre selecionar a geração atual e o splash. O journal
+mediu `simpledrm` em 1,05 s, Plymouth em 1,12 s, NVIDIA iniciando em 4,60 s e o
+framebuffer NVIDIA em 6,47–6,57 s. Essa troca explica a interrupção durante a
+passagem do Plymouth.
 
 O teste OCR do Plymouth confirmou que o status `Texto com r e R: Copland Navi`
 é renderizado como `Texto com e R: Copland Navi`. A comparação com `"\r"` em
@@ -19,8 +20,10 @@ emblema em 2,2 segundos.
 
 Apresentar uma transição visual Copland coerente desde a seleção da geração no
 GRUB até o desktop, corrigir a perda de `r/R`, evitar mensagens cruas tomando
-a tela e iniciar login/logout visualmente sem espera artificial. Manter os
-registros completos disponíveis no journal para diagnóstico.
+a tela e iniciar login/logout visualmente sem espera artificial. Somente o
+loading do boot deve permanecer por pelo menos 16 segundos; login e logout devem
+terminar em cerca de 2,4 segundos, e desligamento/reinício em cerca de 3 segundos.
+Manter os registros completos disponíveis no journal para diagnóstico.
 
 ## Abordagens consideradas
 
@@ -57,17 +60,21 @@ carregamento do kernel.
   transferência de vídeo; manter a resolução gráfica entre GRUB e kernel.
 - Manter Plymouth como splash animado assim que o initrd puder desenhar. Fazer
   o emblema surgir desde o começo da animação, removendo o atraso deliberado,
-  mas preservando os 16 segundos mínimos já definidos.
+  mas preservando os 16 segundos mínimos somente para o loading de boot.
+- Depois da medição no journal, carregar `nvidia`, `nvidia_modeset` e
+  `nvidia_drm` no initrd quando o driver NVIDIA estiver habilitado, para antecipar
+  o KMS e evitar que a troca medida interrompa a animação. O KMS continuará
+  precisando de teste no hardware real; a VM não tem esses módulos.
 - Evitar texto cru do console sobre a tela gráfica. Qualquer supressão de
   status do systemd deve afetar apenas a saída no console; journal e serviço
   que encaminha status ao Plymouth continuam ativos. Erros continuam
   identificados na linha do splash.
 
-O hardware atual inicia `simpledrm` antes da NVIDIA e troca para o framebuffer
-NVIDIA alguns segundos depois. O splash pode sofrer uma breve interrupção nessa
-troca; o teste em VM não representa essa GPU. A configuração deve evitar a
-imagem NixOS e manter a aparência Copland durante a passagem, sem prometer que
-o primeiro quadro animado seja exibido antes de o kernel assumir o vídeo.
+O hardware atual inicia `simpledrm` antes da NVIDIA. As marcas de tempo acima
+confirmaram a troca tardia e justificaram o KMS antecipado no initrd. O teste em
+VM não representa essa GPU; a passagem ainda deve ser verificada no monitor
+físico. Antes de o kernel e o initrd assumirem o vídeo, GRUB só pode exibir sua
+imagem estática.
 
 ### Texto e diagnóstico do Plymouth
 
@@ -83,24 +90,29 @@ o primeiro quadro animado seja exibido antes de o kernel assumir o vídeo.
 ### Login e logout
 
 - Iniciar o Quickshell assim que o evento de início do Hyprland da sessão
-  principal ocorrer, sem o loop de espera por `hyprctl monitors`. A janela
-  continua usando o modelo reativo de telas para aparecer nos monitores
-  disponíveis.
-- Mostrar fundo Copland e emblema imediatamente; manter textos legíveis,
-  animação fluida e duração mínima de 16 segundos.
+  principal ocorrer, sem o loop de espera por `hyprctl monitors`. A janela usa
+  o modelo reativo `Quickshell.screens` para aparecer nos monitores disponíveis.
+  Contar a animação a partir da primeira janela; se nenhuma tela ficar
+  disponível em 7 segundos, registrar o erro e encerrar.
+- Mostrar fundo Copland e emblema imediatamente; manter textos legíveis e
+  animação fluida de 2,4 segundos. Usar tempo decorrido real e evitar trocas
+  rápidas de status. Separar os caminhos Quickshell de login e logout para que
+  uma sessão ainda animando não suprima a transição de saída. Registrar no
+  log por instância do Quickshell a criação, o fim e a ausência de janela para
+  diagnosticar execuções invisíveis.
 - Preservar a ordem do logout: mostrar a transição, aguardar seu fim e então
-  terminar a sessão. Não deixar uma falha ao abrir o Quickshell impedir a saída
-  da sessão.
-- Manter os logs de falha de Quickshell e do encerramento no journal da sessão
-  para diagnóstico.
+  terminar a sessão. Limitar a espera do Quickshell a 8 segundos para uma falha
+  de renderer ou ausência de monitor não impedir a saída da sessão.
+- Manter os logs de falha de Quickshell no log por instância e os logs de boot/
+  desligamento no journal persistente para diagnóstico.
 
 ## Limites
 
 O menu do GRUB permanece interativo e as gerações anteriores continuam
-acessíveis. Antes de o kernel e o initrd assumirem o controle do vídeo, GRUB só
-pode exibir sua imagem estática. Mudanças no modo de vídeo ou no driver NVIDIA
-serão consideradas somente se a medição após a primeira implementação mostrar
-uma interrupção evitável; não serão feitas às cegas.
+acessíveis. A imagem estática do GRUB não pode animar antes de o kernel assumir
+o vídeo. A inclusão dos módulos NVIDIA no initrd se baseia nas marcas de tempo
+medidas; qualquer outra mudança de modo de vídeo depende do teste após essa
+alteração.
 
 Não fazem parte desta mudança: alterar pacotes instalados, trocar o greeter,
 mudar o tema de aplicativos, ou redesenhar Dock e áreas de trabalho.

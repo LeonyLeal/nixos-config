@@ -10,7 +10,7 @@
       ${lib.escapeShellArg videoPath} \
       ${../lain/wallpaper.png} \
       ${lib.getExe pkgs.mpvpaper} \
-      -o 'no-config no-audio loop-file=inf image-display-duration=inf vf=fps=30 cache=no demuxer-max-bytes=64MiB demuxer-max-back-bytes=16MiB hwdec=auto-safe'
+      -o 'no-config no-audio terminal=no loop-file=inf image-display-duration=inf vf=fps=30 cache=no demuxer-max-bytes=64MiB demuxer-max-back-bytes=16MiB hwdec=auto-safe'
   '';
 in {
   home.packages = [pkgs.mpvpaper];
@@ -24,11 +24,14 @@ in {
       PartOf = ["graphical-session.target"];
       After = ["graphical-session.target" "dms.service"];
       Requisite = ["graphical-session.target"];
+      # Também limita falhas do fallback/renderer; RestartSec sozinho não basta.
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 3;
     };
     Service = {
       ExecStart = "${launcher}";
       Restart = "on-failure";
-      RestartSec = 3;
+      RestartSec = 15;
     };
     Install.WantedBy = ["graphical-session.target"];
   };

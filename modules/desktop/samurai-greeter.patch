@@ -1,0 +1,100 @@
+--- a/Modules/Greetd/GreeterContent.qml
++++ b/Modules/Greetd/GreeterContent.qml
+@@ -778,8 +778,12 @@
+         color: SettingsData.effectiveWallpaperBackgroundColor
+     }
+ 
++    readonly property string samuraiWallpaper: Quickshell.env("SAMURAI_GREETER_WALLPAPER") || ""
++    readonly property bool samuraiArt: samuraiWallpaper !== ""
+     readonly property bool hasCustomWallpaper: SettingsData.lockScreenWallpaperPath !== ""
+     readonly property string wallpaperSource: {
++        if (root.samuraiArt)
++            return encodeFileUrl(root.samuraiWallpaper);
+         if (hasCustomWallpaper)
+             return encodeFileUrl(GreetdSettings.resolveUserPath(SettingsData.lockScreenWallpaperPath));
+         var w = SessionData.getMonitorWallpaper(screenName);
+@@ -807,7 +811,7 @@
+         asynchronous: false
+         cache: true
+         visible: source !== ""
+-        layer.enabled: true
++        layer.enabled: !root.samuraiArt
+ 
+         layer.effect: MultiEffect {
+             autoPaddingEnabled: false
+@@ -829,7 +833,34 @@
+     Rectangle {
+         anchors.fill: parent
+         color: Theme.screenOffColor
+-        opacity: Theme.lockScreenScrimAlpha
++        opacity: root.samuraiArt ? 0 : Theme.lockScreenScrimAlpha
++    }
++
++    Column {
++        anchors.right: parent.right
++        anchors.rightMargin: parent.width * 0.034
++        anchors.bottom: parent.bottom
++        anchors.bottomMargin: parent.height * 0.122
++        visible: root.samuraiArt && wallpaperBackground.status === Image.Ready
++        spacing: 4
++
++        Text {
++            anchors.right: parent.right
++            text: "Chuva repentina em Shōno"
++            color: Theme.lockScreenContentColor
++            font.family: "Liberation Serif"
++            font.italic: true
++            font.pixelSize: Math.max(16, root.height * 0.020)
++        }
++
++        Text {
++            anchors.right: parent.right
++            text: "Utagawa Hiroshige"
++            color: Theme.lockScreenContentColor
++            opacity: 0.84
++            font.family: "Liberation Serif"
++            font.pixelSize: Math.max(12, root.height * 0.013)
++        }
+     }
+ 
+     SystemClock {
+@@ -853,6 +884,7 @@
+ 
+             anchors.horizontalCenter: parent.horizontalCenter
+             anchors.verticalCenter: parent.verticalCenter
++            anchors.verticalCenterOffset: root.samuraiArt ? -parent.height * 0.045 : 0
+             spacing: Theme.spacingM
+             width: Math.min(LockMetrics.passwordRowWidth, parent.width - Theme.spacingXL * 2)
+ 
+@@ -963,7 +995,7 @@
+                         Layout.preferredWidth: LockMetrics.avatarSize
+                         Layout.preferredHeight: LockMetrics.avatarSize
+                         Layout.alignment: Qt.AlignTop
+-                        visible: SettingsData.lockScreenShowProfileImage || root.pickerAvailable
++                        visible: root.samuraiArt || SettingsData.lockScreenShowProfileImage || root.pickerAvailable
+ 
+                         DankCircularImage {
+                             anchors.fill: parent
+--- a/Common/Theme.qml
++++ b/Common/Theme.qml
+@@ -58,7 +58,11 @@
+         return cur || fallback;
+     }
+ 
++    readonly property var samuraiPalette: JSON.parse(Quickshell.env("SAMURAI_GREETER_PALETTE") || "null")
++
+     readonly property var currentThemeData: {
++        if (samuraiPalette)
++            return samuraiPalette;
+         switch (currentTheme) {
+         case custom:
+             return customThemeData || StockThemes.getThemeByName("purple", isLightMode);
+@@ -500,7 +504,7 @@
+     readonly property real stateLayerHover: 0.08
+     readonly property real stateLayerPressed: 0.12
+     readonly property real pendingOpacity: 0.6
+-    readonly property color lockScreenContentColor: "#ffffff"
++    readonly property color lockScreenContentColor: samuraiPalette ? samuraiPalette.backgroundText : "#ffffff"
+     readonly property real lockScreenScrimAlpha: 0.4
+     readonly property real lockScreenBlur: 0.8
+     readonly property int lockScreenBlurMax: 32

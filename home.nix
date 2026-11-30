@@ -4,7 +4,11 @@
     ./home/tools.nix
     ./home/terminal/kitty.nix
     ./home/desktop
-    ./home/themes/copland
+    (
+      if import ./theme.nix == "samurai-champloo"
+      then ./home/themes/samurai-champloo
+      else ./home/themes/copland
+    )
     ./home/ssh.nix
     ./home/hyprland
   ];

@@ -13,7 +13,12 @@ hl.monitor({
     mode = "1920x1080@300",
     position = "0x0",
     scale = 1,
+    bitdepth = 10,
+    cm = "srgb",
 })
+
+-- Troca para HDR quando um aplicativo compatível entra em tela cheia.
+hl.config({ render = { cm_auto_hdr = 1 } })
 
 -- AOC à esquerda do TCL, alinhado pelo topo.
 hl.monitor({

@@ -4,6 +4,12 @@
     "flakes"
   ];
 
+  # Uma compilação por vez, deixando margem para o desktop no i5 de 6 núcleos.
+  nix.settings = {
+    max-jobs = 1;
+    cores = 4;
+  };
+
   networking.hostName = "nixos";
 
   time.timeZone = "America/Sao_Paulo";

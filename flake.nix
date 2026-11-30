@@ -46,6 +46,8 @@
     };
 
     globalprotect-openconnect.url = "github:yuezk/GlobalProtect-openconnect";
+
+    radmin-vpn-linux.url = "github:baptisterajaut/radmin-vpn-linux/v1.1.2";
   };
 
   outputs = {

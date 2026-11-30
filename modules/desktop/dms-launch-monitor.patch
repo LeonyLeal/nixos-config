@@ -1,0 +1,194 @@
+--- a/Services/SessionService.qml
++++ b/Services/SessionService.qml
+@@ -293,7 +293,17 @@
+         return env;
+     }
+ 
+-    function launchDesktopEntry(desktopEntry, useNvidia) {
++    // Keep the initiating surface's output while the process starts.
++    function withLaunchMonitor(env, screen) {
++        if (CompositorService.isHyprland) {
++            const target = screen ?? CompositorService.getFocusedScreen();
++            if (target?.name)
++                env.DMS_LAUNCH_MONITOR = target.name;
++        }
++        return env;
++    }
++
++    function launchDesktopEntry(desktopEntry, useNvidia, launchScreen) {
+         if (!desktopEntry || !desktopEntry.command)
+             return;
+         CompositorService.closeNiriOverviewOnWindowFocus();
+@@ -317,7 +327,7 @@
+         const cursorEnv = typeof SettingsData.getCursorEnvironment === "function" ? SettingsData.getCursorEnvironment() : {};
+ 
+         const overrideEnv = override?.envVars ? parseEnvVars(override.envVars) : {};
+-        const finalEnv = restoreWrapperEnv(Object.assign({}, cursorEnv, overrideEnv));
++        const finalEnv = withLaunchMonitor(restoreWrapperEnv(Object.assign({}, cursorEnv, overrideEnv)), launchScreen);
+ 
+         if (desktopEntry.runInTerminal) {
+             const terminal = SessionData.resolveTerminal() || "xterm";
+@@ -351,7 +361,7 @@
+         });
+     }
+ 
+-    function launchDesktopAction(desktopEntry, action, useNvidia) {
++    function launchDesktopAction(desktopEntry, action, useNvidia, launchScreen) {
+         if (!desktopEntry || !action || !action.command)
+             return;
+         CompositorService.closeNiriOverviewOnWindowFocus();
+@@ -368,7 +378,7 @@
+         const prefix = userPrefix.length > 0 ? userPrefix : defaultPrefix;
+         const workDir = desktopEntry.workingDirectory || Quickshell.env("HOME");
+         const cursorEnv = typeof SettingsData.getCursorEnvironment === "function" ? SettingsData.getCursorEnvironment() : {};
+-        const finalEnv = restoreWrapperEnv(Object.assign({}, cursorEnv));
++        const finalEnv = withLaunchMonitor(restoreWrapperEnv(Object.assign({}, cursorEnv)), launchScreen);
+ 
+         if (prefix.length > 0 && needsShellExecution(prefix)) {
+             const escapedCmd = cmd.map(arg => escapeShellArg(arg)).join(" ");
+--- a/Modals/DankLauncherV2/Controller.qml
++++ b/Modals/DankLauncherV2/Controller.qml
+@@ -13,6 +13,7 @@
+ Item {
+     id: root
+ 
++    property var launchScreen: root.Window.window?.screen ?? null
+     property string searchQuery: ""
+     property string searchMode: "all"
+     property string previousSearchMode: "all"
+@@ -2130,7 +2131,7 @@
+         var entry = _resolveDesktopEntry(app);
+         if (!entry)
+             return;
+-        SessionService.launchDesktopEntry(entry);
++        SessionService.launchDesktopEntry(entry, false, root.launchScreen);
+         AppUsageHistoryData.addAppUsage(entry);
+     }
+ 
+@@ -2138,7 +2139,7 @@
+         var entry = _resolveDesktopEntry(app);
+         if (!entry)
+             return;
+-        SessionService.launchDesktopEntry(entry, true);
++        SessionService.launchDesktopEntry(entry, true, root.launchScreen);
+         AppUsageHistoryData.addAppUsage(entry);
+     }
+ 
+@@ -2148,7 +2149,7 @@
+         var entry = _resolveDesktopEntry(actionItem.parentApp);
+         if (!entry)
+             return;
+-        SessionService.launchDesktopAction(entry, actionItem.actionData);
++        SessionService.launchDesktopAction(entry, actionItem.actionData, false, root.launchScreen);
+         AppUsageHistoryData.addAppUsage(entry);
+     }
+ 
+--- a/Modals/DankLauncherV2/LauncherContextMenu.qml
++++ b/Modals/DankLauncherV2/LauncherContextMenu.qml
+@@ -318,7 +318,7 @@
+         }
+         if (!desktopEntry)
+             return;
+-        SessionService.launchDesktopEntry(desktopEntry);
++        SessionService.launchDesktopEntry(desktopEntry, false, root.targetScreen);
+         AppUsageHistoryData.addAppUsage(desktopEntry);
+         controller?.itemExecuted();
+         hide();
+@@ -327,7 +327,7 @@
+     function launchWithNvidia() {
+         if (!desktopEntry)
+             return;
+-        SessionService.launchDesktopEntry(desktopEntry, true);
++        SessionService.launchDesktopEntry(desktopEntry, true, root.targetScreen);
+         AppUsageHistoryData.addAppUsage(desktopEntry);
+         controller?.itemExecuted();
+         hide();
+@@ -336,7 +336,7 @@
+     function executeDesktopAction(actionData) {
+         if (!desktopEntry || !actionData)
+             return;
+-        SessionService.launchDesktopAction(desktopEntry, actionData.actionData || actionData);
++        SessionService.launchDesktopAction(desktopEntry, actionData.actionData || actionData, false, root.targetScreen);
+         AppUsageHistoryData.addAppUsage(desktopEntry);
+         controller?.itemExecuted();
+         hide();
+--- a/Modules/Dock/DockAppButton.qml
++++ b/Modules/Dock/DockAppButton.qml
+@@ -352,7 +352,7 @@
+                         "comment": pinnedEntry.comment || ""
+                     });
+                 }
+-                SessionService.launchDesktopEntry(pinnedEntry);
++                SessionService.launchDesktopEntry(pinnedEntry, false, root.parentDockScreen);
+                 break;
+             case "window":
+                 const windowToplevel = getToplevelObject();
+@@ -380,7 +380,7 @@
+                             "comment": groupedEntry.comment || ""
+                         });
+                     }
+-                    SessionService.launchDesktopEntry(groupedEntry);
++                    SessionService.launchDesktopEntry(groupedEntry, false, root.parentDockScreen);
+                 } else if (appData.windowCount === 1) {
+                     const groupedToplevel = getToplevelObject();
+                     if (groupedToplevel) {
+@@ -454,7 +454,7 @@
+                             "comment": desktopEntry.comment || ""
+                         });
+                     }
+-                    SessionService.launchDesktopEntry(desktopEntry);
++                    SessionService.launchDesktopEntry(desktopEntry, false, root.parentDockScreen);
+                     break;
+                 }
+             } else if (mouse.button === Qt.RightButton) {
+--- a/Modules/Dock/DockContextMenu.qml
++++ b/Modules/Dock/DockContextMenu.qml
+@@ -208,7 +208,7 @@
+                 onPressed: mouse => actionRipple.trigger(mouse.x, mouse.y)
+                 onClicked: {
+                     if (modelData) {
+-                        SessionService.launchDesktopAction(root.desktopEntry, modelData);
++                        SessionService.launchDesktopAction(root.desktopEntry, modelData, false, root.screen);
+                     }
+                     root.close();
+                 }
+@@ -349,7 +349,7 @@
+             onPressed: mouse => nvidiaRipple.trigger(mouse.x, mouse.y)
+             onClicked: {
+                 if (root.desktopEntry) {
+-                    SessionService.launchDesktopEntry(root.desktopEntry, true);
++                    SessionService.launchDesktopEntry(root.desktopEntry, true, root.screen);
+                 }
+                 root.close();
+             }
+--- a/Modules/DankBar/Widgets/AppsDock.qml
++++ b/Modules/DankBar/Widgets/AppsDock.qml
+@@ -890,7 +890,7 @@
+                                     const moddedId = Paths.moddedAppId(modelData.appId);
+                                     const desktopEntry = DesktopEntries.heuristicLookup(moddedId);
+                                     if (desktopEntry)
+-                                        SessionService.launchDesktopEntry(desktopEntry);
++                                        SessionService.launchDesktopEntry(desktopEntry, false, root.Window.window?.screen);
+                                 }
+                             } else if (modelData.windowCount === 1) {
+                                 CompositorService.toggleToplevel(modelData.allWindows[0].toplevel);
+--- a/Modules/DankBar/Widgets/AppsDockContextMenu.qml
++++ b/Modules/DankBar/Widgets/AppsDockContextMenu.qml
+@@ -348,7 +348,7 @@
+                         onPressed: mouse => actionRipple.trigger(mouse.x, mouse.y)
+                         onClicked: {
+                             if (modelData) {
+-                                SessionService.launchDesktopAction(root.desktopEntry, modelData);
++                                SessionService.launchDesktopAction(root.desktopEntry, modelData, false, root.screen);
+                             }
+                             root.close();
+                         }
+@@ -467,7 +467,7 @@
+                     onPressed: mouse => nvidiaRipple.trigger(mouse.x, mouse.y)
+                     onClicked: {
+                         if (root.desktopEntry) {
+-                            SessionService.launchDesktopEntry(root.desktopEntry, true);
++                            SessionService.launchDesktopEntry(root.desktopEntry, true, root.screen);
+                         }
+                         root.close();
+                     }

@@ -1,0 +1,92 @@
+Window.SetBackgroundTopColor(0.92549, 0.86667, 0.76863);
+Window.SetBackgroundBottomColor(0.92549, 0.86667, 0.76863);
+
+background_image = Image("background.png");
+track_image = Image("track.png");
+line_image = Image("line.png");
+background = Sprite();
+track = Sprite();
+line = Sprite();
+message = Sprite();
+prompt = Sprite();
+width = 0;
+height = 0;
+ticks = 0;
+last_message = "";
+prompt_active = 0;
+
+fun put_text(sprite, value, y)
+{
+    local.size = Math.Max(12, Math.Int(15 * scale));
+    local.image = Image.Text(value, 0.32, 0.25, 0.21, 1, "DejaVu Sans " + size);
+    local.limit = Math.Max(1, Math.Int(310 * scale));
+    if (image.GetWidth() > limit)
+        image = image.Scale(limit, Math.Max(1, Math.Int(image.GetHeight() * limit / image.GetWidth())));
+    sprite.SetImage(image);
+    sprite.SetPosition(origin_x + 53 * scale, origin_y + y * scale, 3);
+}
+
+fun show_message(value)
+{
+    global.last_message = value;
+    if (value != "") put_text(message, value, 334);
+    message.SetOpacity(value != "" && !prompt_active);
+}
+
+fun hide_message(value)
+{
+    if (value == last_message) show_message("");
+}
+
+fun layout()
+{
+    global.width = Window.GetWidth();
+    global.height = Window.GetHeight();
+    global.scale = Math.Min(width / 1280, height / 720);
+    global.origin_x = Window.GetX() + (width - 1280 * scale) / 2;
+    global.origin_y = Window.GetY() + (height - 720 * scale) / 2;
+    background.SetImage(background_image.Scale(Math.Max(1, Math.Int(1280 * scale)),
+                                                Math.Max(1, Math.Int(720 * scale))));
+    background.SetPosition(origin_x, origin_y, 0);
+    track.SetImage(track_image.Scale(Math.Max(1, Math.Int(310 * scale)), Math.Max(1, Math.Int(2 * scale))));
+    track.SetPosition(origin_x + 53 * scale, origin_y + 306 * scale, 1);
+    line.SetImage(line_image.Scale(Math.Max(1, Math.Int(92 * scale)), Math.Max(1, Math.Int(2 * scale))));
+}
+
+fun refresh()
+{
+    if (Window.GetWidth() != width || Window.GetHeight() != height) layout();
+    global.ticks++;
+    local.travel = (1 - Math.Cos(ticks / 22)) / 2;
+    line.SetPosition(origin_x + (53 + 218 * travel) * scale, origin_y + 306 * scale, 2);
+}
+
+fun show_prompt(label, answer)
+{
+    global.prompt_active = 1;
+    message.SetOpacity(0);
+    put_text(prompt, label + "  " + answer, 334);
+    prompt.SetOpacity(1);
+}
+
+fun password_prompt(label, count)
+{
+    local.masked = "";
+    for (local.i = 0; i < Math.Min(count, 40); i++) masked += "*";
+    show_prompt(label, masked);
+}
+
+fun normal_display()
+{
+    global.prompt_active = 0;
+    prompt.SetOpacity(0);
+    message.SetOpacity(last_message != "");
+}
+
+layout();
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetDisplayMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);
+Plymouth.SetDisplayPasswordFunction(password_prompt);
+Plymouth.SetDisplayQuestionFunction(show_prompt);
+Plymouth.SetDisplayNormalFunction(normal_display);

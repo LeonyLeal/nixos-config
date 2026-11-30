@@ -1,6 +1,12 @@
 {pkgs, ...}: {
   imports = [./hyprland.nix ./dms.nix];
 
+  # Aplicativos da suíte ArtCraft baixados pelo launcher usam AppImage.
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
   fonts.fontconfig.enable = true;
   fonts.packages = with pkgs; [
     nerd-fonts.jetbrains-mono
